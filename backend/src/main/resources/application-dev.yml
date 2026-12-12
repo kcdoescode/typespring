@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/${POSTGRES_DB:typespring}
+    username: ${POSTGRES_USER:typespring}
+    password: ${POSTGRES_PASSWORD:typespring_dev}
