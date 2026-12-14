@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.kcdoescode.typespring.catalog.service.TrackService;
 import com.kcdoescode.typespring.common.GlobalExceptionHandler;
+import com.kcdoescode.typespring.common.ResourceNotFoundException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,38 @@ class TrackControllerTest {
                 .andExpect(jsonPath("$[1].slug").value("spring-boot"))
                 .andExpect(jsonPath("$[1].title").value("Spring Boot"))
                 .andExpect(jsonPath("$[1].sortOrder").value(2));
+    }
+
+    @Test
+    void getTrackDetailReturnsTrackAndModules() throws Exception {
+        when(trackService.getTrackDetail("core-java")).thenReturn(new TrackDetailResponse(
+                "core-java",
+                "Core Java",
+                "Java syntax and idioms.",
+                List.of(new ModuleSummaryResponse("java-basics", "Java Basics", "Records and streams.", 1, 3L))
+        ));
+
+        mockMvc.perform(get("/api/v1/tracks/core-java"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.slug").value("core-java"))
+                .andExpect(jsonPath("$.title").value("Core Java"))
+                .andExpect(jsonPath("$.modules.length()").value(1))
+                .andExpect(jsonPath("$.modules[0].slug").value("java-basics"))
+                .andExpect(jsonPath("$.modules[0].questionCount").value(3));
+    }
+
+    @Test
+    void getTrackDetailReturnsNotFoundProblemDetailWhenMissing() throws Exception {
+        when(trackService.getTrackDetail("missing-track"))
+                .thenThrow(new ResourceNotFoundException("Track not found: missing-track"));
+
+        mockMvc.perform(get("/api/v1/tracks/missing-track"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Resource not found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.detail").value("Track not found: missing-track"));
     }
 
     @Test
