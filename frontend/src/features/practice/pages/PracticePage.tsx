@@ -5,8 +5,9 @@ import {
   CatalogError,
   CatalogLoading,
   DifficultyBadge,
+  LessonTypeBadge,
 } from '../../catalog/components/CatalogUi'
-import { TypingPracticeWorkspace } from '../components/TypingPracticeWorkspace'
+import { PracticeWorkspace } from '../components/PracticeWorkspace'
 
 function formatTrackTitle(trackSlug: string): string {
   return trackSlug
@@ -37,21 +38,23 @@ export function PracticePage() {
                   to: `/tracks/${question.trackSlug}`,
                 },
                 {
-                  label: question.moduleTitle,
+                  label: `Chapter ${question.chapterNumber}`,
                   to: `/modules/${question.moduleSlug}`,
                 },
+                {
+                  label: `Lesson ${question.chapterNumber}.${question.lessonNumber}`,
+                },
               ]
-            : []),
-          { label: question?.title ?? questionSlug ?? 'Drill' },
+            : [{ label: questionSlug ?? 'Lesson' }]),
         ]}
       />
 
-      {isPending && <CatalogLoading label="Loading practice drill" />}
+      {isPending && <CatalogLoading label="Loading lesson workspace" />}
 
       {isError && (
         <CatalogError
           error={error}
-          fallbackTitle="Could not load drill"
+          fallbackTitle="Could not load lesson"
           onRetry={() => void refetch()}
         />
       )}
@@ -59,21 +62,22 @@ export function PracticePage() {
       {!isPending && !isError && question && (
         <div className="space-y-6">
           <div className="border-l-4 border-[#ea940c] pl-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <DifficultyBadge difficulty={question.difficulty} />
-              <span className="font-mono text-xs text-[#1f0104]/60">
-                {question.slug}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-sm bg-[#c8d7f6] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1f0104]">
+                Lesson {question.chapterNumber}.{question.lessonNumber}
               </span>
+              <DifficultyBadge difficulty={question.difficulty} />
+              <LessonTypeBadge lessonType={question.lessonType} showStandard />
             </div>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#1f0104]">
               {question.title}
             </h1>
           </div>
 
-          <TypingPracticeWorkspace key={question.slug} question={question} />
+          <PracticeWorkspace key={question.slug} question={question} />
 
           <nav
-            aria-label="Drill navigation"
+            aria-label="Lesson navigation"
             className="flex flex-wrap items-center justify-between gap-3 border-t border-[#b9bdc7] pt-5"
           >
             <div>
@@ -82,11 +86,11 @@ export function PracticePage() {
                   to={`/practice/${question.previousQuestionSlug}`}
                   className="inline-flex items-center rounded-md border border-[#b9bdc7] bg-white px-4 py-2 text-sm font-medium text-[#1f0104] hover:border-[#1f0104]"
                 >
-                  &lt;- Previous drill
+                  &lt;- Previous lesson
                 </Link>
               ) : (
                 <span className="inline-flex items-center rounded-md border border-[#b9bdc7]/60 bg-[#f8f9fa] px-4 py-2 text-sm font-medium text-[#1f0104]/40">
-                  &lt;- Previous drill
+                  &lt;- Previous lesson
                 </span>
               )}
             </div>
@@ -95,7 +99,7 @@ export function PracticePage() {
               to={`/modules/${question.moduleSlug}`}
               className="text-sm font-medium text-[#1f0104]/75 hover:text-[#1f0104] hover:underline"
             >
-              All drills in {question.moduleTitle}
+              All lessons in chapter
             </Link>
 
             <div>
@@ -104,11 +108,11 @@ export function PracticePage() {
                   to={`/practice/${question.nextQuestionSlug}`}
                   className="inline-flex items-center rounded-md bg-[#ea940c] px-4 py-2 text-sm font-medium text-white hover:bg-[#ea940c]/90"
                 >
-                  Next drill -&gt;
+                  Next lesson -&gt;
                 </Link>
               ) : (
                 <span className="inline-flex items-center rounded-md border border-[#b9bdc7]/60 bg-[#f8f9fa] px-4 py-2 text-sm font-medium text-[#1f0104]/40">
-                  Next drill -&gt;
+                  Next lesson -&gt;
                 </span>
               )}
             </div>

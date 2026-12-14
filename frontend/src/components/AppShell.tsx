@@ -4,7 +4,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-[#f8f9fa] text-[#1f0104]">
       <header className="border-b border-[#b9bdc7] bg-[#f8f9fa]">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <Link
             to="/"
             className="flex items-center gap-2.5 text-[#1f0104] no-underline hover:opacity-80"
@@ -23,7 +23,7 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-6 py-10">
         <Outlet />
       </main>
     </div>

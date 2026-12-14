@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kcdoescode.typespring.catalog.domain.Difficulty;
+import com.kcdoescode.typespring.catalog.domain.LessonType;
 import com.kcdoescode.typespring.catalog.domain.LineCallout;
 import com.kcdoescode.typespring.catalog.service.QuestionService;
 import com.kcdoescode.typespring.common.GlobalExceptionHandler;
@@ -31,32 +32,51 @@ class QuestionControllerTest {
     private QuestionService questionService;
 
     @Test
-    void getQuestionDetailReturnsFullDrillPayload() throws Exception {
-        when(questionService.getQuestionDetail("immutable-record-dto")).thenReturn(new QuestionDetailResponse(
-                "immutable-record-dto",
-                "Immutable Record DTO",
+    void getQuestionDetailReturnsFullDrillPayloadWithoutTestHarness() throws Exception {
+        when(questionService.getQuestionDetail("hello-world")).thenReturn(new QuestionDetailResponse(
+                "hello-world",
+                "Hello, World!",
                 Difficulty.BEGINNER,
-                "public record UserDto(String name) {}",
-                "Records hold immutable data.",
-                List.of(new LineCallout(1, "Record header", "Compact syntax.")),
+                LessonType.STANDARD,
+                "Print Hello, World! using Java 25 IO.println.",
+                "void main() {\n    IO.println(\"Hello, World!\");\n}",
+                "void main() {\n    // TODO\n}",
+                "Hello, World!",
+                "Java 25 compact main removes class boilerplate.",
+                List.of(new LineCallout(1, "Compact main", "Entrypoint without outer class.")),
                 "java-basics",
-                "Java Basics",
+                "Chapter 1: First Steps",
                 "core-java",
-                "string-formatting-and-text-blocks",
+                1,
+                1,
+                List.of(
+                        new ChapterLessonSummaryResponse("hello-world", "Hello, World!", LessonType.STANDARD, 1),
+                        new ChapterLessonSummaryResponse("variables-and-types", "Variables & Primitive Types", LessonType.STANDARD, 2)
+                ),
+                "variables-and-types",
                 null
         ));
 
-        mockMvc.perform(get("/api/v1/questions/immutable-record-dto"))
+        mockMvc.perform(get("/api/v1/questions/hello-world"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.slug").value("immutable-record-dto"))
+                .andExpect(jsonPath("$.slug").value("hello-world"))
                 .andExpect(jsonPath("$.difficulty").value("BEGINNER"))
+                .andExpect(jsonPath("$.lessonType").value("STANDARD"))
+                .andExpect(jsonPath("$.prompt").value("Print Hello, World! using Java 25 IO.println."))
+                .andExpect(jsonPath("$.starterCode").value("void main() {\n    // TODO\n}"))
+                .andExpect(jsonPath("$.sampleOutput").value("Hello, World!"))
+                .andExpect(jsonPath("$.chapterNumber").value(1))
+                .andExpect(jsonPath("$.lessonNumber").value(1))
+                .andExpect(jsonPath("$.chapterLessons.length()").value(2))
+                .andExpect(jsonPath("$.chapterLessons[0].slug").value("hello-world"))
+                .andExpect(jsonPath("$.chapterLessons[1].lessonType").value("STANDARD"))
                 .andExpect(jsonPath("$.callouts.length()").value(1))
-                .andExpect(jsonPath("$.callouts[0].line").value(1))
                 .andExpect(jsonPath("$.moduleSlug").value("java-basics"))
                 .andExpect(jsonPath("$.trackSlug").value("core-java"))
-                .andExpect(jsonPath("$.nextQuestionSlug").value("string-formatting-and-text-blocks"))
-                .andExpect(jsonPath("$.previousQuestionSlug").doesNotExist());
+                .andExpect(jsonPath("$.nextQuestionSlug").value("variables-and-types"))
+                .andExpect(jsonPath("$.previousQuestionSlug").doesNotExist())
+                .andExpect(jsonPath("$.testHarness").doesNotExist());
     }
 
     @Test

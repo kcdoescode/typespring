@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.kcdoescode.typespring.catalog.domain.Difficulty;
+import com.kcdoescode.typespring.catalog.domain.LessonType;
 import com.kcdoescode.typespring.catalog.domain.Module;
 import com.kcdoescode.typespring.catalog.domain.ModuleRepository;
 import com.kcdoescode.typespring.catalog.domain.QuestionRepository;
@@ -38,12 +39,12 @@ class ModuleServiceTest {
     @Test
     void getModuleDetailReturnsParentTrackAndOrderedQuestions() {
         Track track = new Track("core-java", "Core Java", "Java syntax.", 1);
-        Module module = new Module(track, "java-basics", "Java Basics", "Records and streams.", 1);
+        Module module = new Module(track, "java-basics", "Chapter 1: First Steps", "Hello world and types.", 1);
         ReflectionTestUtils.setField(module, "id", 10L);
 
         List<QuestionSummaryResponse> questions = List.of(
-                new QuestionSummaryResponse("immutable-record-dto", "Immutable Record DTO", Difficulty.BEGINNER, 1),
-                new QuestionSummaryResponse("stream-filter-and-grouping", "Stream Filter & Map", Difficulty.INTERMEDIATE, 2)
+                new QuestionSummaryResponse("hello-world", "Hello, World!", Difficulty.BEGINNER, LessonType.STANDARD, 1),
+                new QuestionSummaryResponse("two-sum-hashmap", "Two Sum with HashMap", Difficulty.INTERMEDIATE, LessonType.INTERVIEW, 2)
         );
         when(moduleRepository.findWithTrackBySlug("java-basics")).thenReturn(Optional.of(module));
         when(questionRepository.findSummariesByModuleId(10L)).thenReturn(questions);
@@ -52,8 +53,8 @@ class ModuleServiceTest {
 
         assertThat(result).isEqualTo(new ModuleDetailResponse(
                 "java-basics",
-                "Java Basics",
-                "Records and streams.",
+                "Chapter 1: First Steps",
+                "Hello world and types.",
                 "core-java",
                 "Core Java",
                 questions

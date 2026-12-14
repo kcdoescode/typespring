@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import type { Difficulty } from '../api/schemas'
+import type { Difficulty, LessonType } from '../api/schemas'
 import { ApiError } from '../../../lib/apiClient'
 
 export interface BreadcrumbItem {
@@ -61,6 +61,44 @@ const difficultyStyles: Record<
 
 export function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {
   const style = difficultyStyles[difficulty]
+  return (
+    <span
+      className={`inline-flex items-center rounded-sm px-2.5 py-0.5 text-xs font-medium ${style.className}`}
+    >
+      {style.label}
+    </span>
+  )
+}
+
+const lessonTypeStyles: Record<
+  LessonType,
+  { label: string; className: string }
+> = {
+  STANDARD: {
+    label: 'Lesson',
+    className: 'border border-[#b9bdc7] bg-[#f8f9fa] text-[#1f0104]',
+  },
+  DEBUG: {
+    label: 'Fix the Bug',
+    className: 'border border-[#dc2626]/40 bg-[#dc2626]/10 text-[#991b1b]',
+  },
+  INTERVIEW: {
+    label: 'Interview',
+    className: 'border border-[#ea940c] bg-[#ea940c]/15 text-[#1f0104]',
+  },
+}
+
+export function LessonTypeBadge({
+  lessonType,
+  showStandard = false,
+}: {
+  lessonType: LessonType
+  showStandard?: boolean
+}) {
+  if (lessonType === 'STANDARD' && !showStandard) {
+    return null
+  }
+  const style = lessonTypeStyles[lessonType]
   return (
     <span
       className={`inline-flex items-center rounded-sm px-2.5 py-0.5 text-xs font-medium ${style.className}`}
