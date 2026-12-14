@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { fetchJson } from '../../../lib/apiClient'
-import { difficultySchema } from './schemas'
+import { difficultySchema, lessonTypeSchema } from './schemas'
 
 export const questionSummarySchema = z.object({
   slug: z.string().min(1),
   title: z.string().min(1),
   difficulty: difficultySchema,
+  lessonType: lessonTypeSchema,
   sortOrder: z.number().int(),
 })
 

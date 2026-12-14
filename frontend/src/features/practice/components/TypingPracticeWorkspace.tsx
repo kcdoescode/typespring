@@ -51,16 +51,21 @@ function isInteractiveElement(element: Element | null): boolean {
   )
 }
 
+interface TypingPracticeWorkspaceProps {
+  readonly question: QuestionDetail
+  readonly onActiveLineChange?: (lineNumber: number) => void
+}
+
 export function TypingPracticeWorkspace({
   question,
-}: {
-  readonly question: QuestionDetail
-}) {
+  onActiveLineChange,
+}: TypingPracticeWorkspaceProps) {
   const [typingState, setTypingState] = useState<TypingState>(() =>
     createTypingState(question.code),
   )
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [isFocused, setIsFocused] = useState<boolean>(false)
+  const [isRecallMode, setIsRecallMode] = useState<boolean>(false)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
 
   const lines = useMemo(
@@ -71,6 +76,10 @@ export function TypingPracticeWorkspace({
     () => new Set(question.callouts.map((callout) => callout.line)),
     [question.callouts],
   )
+
+  useEffect(() => {
+    onActiveLineChange?.(typingState.activeLine)
+  }, [onActiveLineChange, typingState.activeLine])
 
   const focusInput = useCallback(() => {
     inputRef.current?.focus({ preventScroll: true })
@@ -88,7 +97,6 @@ export function TypingPracticeWorkspace({
     setTypingState((prev) => handleKeyInput(prev, key, timestamp))
   }, [])
 
-  // Keep live timer ticking while typing is in progress.
   useEffect(() => {
     if (typingState.status !== 'typing') {
       return undefined
@@ -101,12 +109,10 @@ export function TypingPracticeWorkspace({
     }
   }, [typingState.status])
 
-  // Auto-focus typing surface on initial drill mount.
   useEffect(() => {
     focusInput()
   }, [focusInput])
 
-  // Allow starting immediately on any keypress when unfocused, plus Esc to restart.
   useEffect(() => {
     function handleWindowKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) {
@@ -191,7 +197,7 @@ export function TypingPracticeWorkspace({
     typingState.typedChars[typingState.cursorIndex] === 'incorrect'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <TypingTelemetryBar
         metrics={metrics}
         status={typingState.status}
@@ -200,13 +206,13 @@ export function TypingPracticeWorkspace({
 
       {typingState.status === 'completed' && (
         <section
-          aria-label="Drill completed"
-          className="rounded-md border border-[#ea940c] bg-white p-6"
+          aria-label="Lesson completed"
+          className="rounded-md border border-[#ea940c] bg-white p-5"
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="inline-block rounded-sm bg-[#c8d7f6] px-2.5 py-0.5 text-xs font-semibold text-[#1f0104]">
-                Drill complete
+                Lesson complete
               </span>
               <h2 className="mt-2 text-lg font-semibold text-[#1f0104]">
                 {metrics.wpm} WPM &middot; {metrics.accuracyPercent}% accuracy
@@ -223,14 +229,14 @@ export function TypingPracticeWorkspace({
                 onClick={restartDrill}
                 className="cursor-pointer rounded-md border border-[#b9bdc7] bg-[#f8f9fa] px-4 py-2 text-sm font-medium text-[#1f0104] transition-colors hover:border-[#1f0104]"
               >
-                Retry drill
+                Retry lesson
               </button>
               {question.nextQuestionSlug && (
                 <Link
                   to={`/practice/${question.nextQuestionSlug}`}
                   className="inline-flex items-center rounded-md bg-[#ea940c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#ea940c]/90"
                 >
-                  Next drill -&gt;
+                  Next lesson -&gt;
                 </Link>
               )}
             </div>
@@ -260,13 +266,32 @@ export function TypingPracticeWorkspace({
           className="sr-only"
         />
 
-        <div className="flex items-center justify-between border-b border-[#b9bdc7] bg-[#f8f9fa] px-4 py-2.5">
-          <span className="font-mono text-xs font-medium text-[#1f0104]">
-            Java / Spring Boot Snippet
-          </span>
-          <span className="text-xs text-[#1f0104]/65">
-            Line {typingState.activeLine} of {lines.length}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b9bdc7] bg-[#f8f9fa] px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-xs font-medium text-[#1f0104]">
+              Guided Type
+            </span>
+            <span className="text-xs text-[#1f0104]/60">
+              Line {typingState.activeLine} of {lines.length}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={isRecallMode}
+            onClick={(event) => {
+              event.stopPropagation()
+              setIsRecallMode((prev) => !prev)
+              focusInput()
+            }}
+            className={`cursor-pointer rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors ${
+              isRecallMode
+                ? 'border-[#ea940c] bg-[#ea940c]/15 text-[#1f0104]'
+                : 'border-[#b9bdc7] bg-white text-[#1f0104]/80 hover:border-[#1f0104]'
+            }`}
+          >
+            {isRecallMode ? 'Recall mode: ON' : 'Recall mode (hide guide)'}
+          </button>
         </div>
 
         {!isFocused && typingState.status !== 'completed' && (
@@ -324,9 +349,26 @@ export function TypingPracticeWorkspace({
                         const isCursor =
                           typingState.status !== 'completed' &&
                           charIndex === typingState.cursorIndex
+                        const isHiddenRecallChar =
+                          isRecallMode &&
+                          charStatus !== 'correct' &&
+                          typingState.status !== 'completed'
 
                         let className = 'text-[#6b7280]'
-                        if (isCursor && charStatus === 'incorrect') {
+                        if (isHiddenRecallChar) {
+                          if (isCursor && charStatus === 'incorrect') {
+                            className =
+                              'rounded-[2px] bg-[#dc2626]/25 text-transparent select-none underline decoration-2 decoration-[#dc2626]'
+                          } else if (isCursor) {
+                            className =
+                              'rounded-[2px] bg-[#ea940c] text-transparent select-none'
+                          } else if (char !== ' ' && char !== '\t') {
+                            className =
+                              'rounded-[2px] bg-[#b9bdc7]/25 text-transparent select-none'
+                          } else {
+                            className = 'text-transparent select-none'
+                          }
+                        } else if (isCursor && charStatus === 'incorrect') {
                           className =
                             'rounded-[2px] bg-[#dc2626]/20 text-[#991b1b] underline decoration-2 decoration-[#dc2626]'
                         } else if (isCursor) {
@@ -369,57 +411,12 @@ export function TypingPracticeWorkspace({
 
         {hasCurrentMistake && (
           <div className="border-t border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-xs font-medium text-[#991b1b]">
-            Mismatch at current cursor — type the highlighted character or press
-            Backspace.
+            {isRecallMode
+              ? 'Unexpected keystroke at cursor — try again or press Backspace.'
+              : 'Mismatch at current cursor — type the highlighted character or press Backspace.'}
           </div>
         )}
       </section>
-
-      <section className="rounded-md border border-[#b9bdc7] bg-white p-6">
-        <h2 className="text-base font-semibold text-[#1f0104]">
-          Why this matters
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[#1f0104]/85">
-          {question.explanation}
-        </p>
-      </section>
-
-      {question.callouts.length > 0 && (
-        <section className="rounded-md border border-[#b9bdc7] bg-white p-6">
-          <h2 className="text-base font-semibold text-[#1f0104]">
-            Line callouts
-          </h2>
-          <ul className="mt-4 space-y-3">
-            {question.callouts.map((callout) => {
-              const isActiveCallout =
-                typingState.status !== 'completed' &&
-                callout.line === typingState.activeLine
-              return (
-                <li
-                  key={`${callout.line}-${callout.label}`}
-                  className={`rounded-md border p-4 transition-colors ${
-                    isActiveCallout
-                      ? 'border-[#ea940c] bg-[#c8d7f6]/35'
-                      : 'border-[#b9bdc7]/80 bg-[#f8f9fa]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="rounded-sm bg-[#c8d7f6] px-2 py-0.5 font-mono text-xs font-semibold text-[#1f0104]">
-                      Line {callout.line}
-                    </span>
-                    <span className="text-sm font-semibold text-[#1f0104]">
-                      {callout.label}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#1f0104]/80">
-                    {callout.text}
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
     </div>
   )
 }

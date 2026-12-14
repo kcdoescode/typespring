@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kcdoescode.typespring.catalog.domain.Difficulty;
+import com.kcdoescode.typespring.catalog.domain.LessonType;
 import com.kcdoescode.typespring.catalog.service.ModuleService;
 import com.kcdoescode.typespring.common.GlobalExceptionHandler;
 import com.kcdoescode.typespring.common.ResourceNotFoundException;
@@ -33,14 +34,15 @@ class ModuleControllerTest {
     void getModuleDetailReturnsModuleAndQuestions() throws Exception {
         when(moduleService.getModuleDetail("java-basics")).thenReturn(new ModuleDetailResponse(
                 "java-basics",
-                "Java Basics",
-                "Records and streams.",
+                "Chapter 1: First Steps",
+                "First steps in Java 25.",
                 "core-java",
                 "Core Java",
                 List.of(new QuestionSummaryResponse(
-                        "immutable-record-dto",
-                        "Immutable Record DTO",
+                        "hello-world",
+                        "Hello, World!",
                         Difficulty.BEGINNER,
+                        LessonType.STANDARD,
                         1
                 ))
         ));
@@ -52,8 +54,9 @@ class ModuleControllerTest {
                 .andExpect(jsonPath("$.trackSlug").value("core-java"))
                 .andExpect(jsonPath("$.trackTitle").value("Core Java"))
                 .andExpect(jsonPath("$.questions.length()").value(1))
-                .andExpect(jsonPath("$.questions[0].slug").value("immutable-record-dto"))
-                .andExpect(jsonPath("$.questions[0].difficulty").value("BEGINNER"));
+                .andExpect(jsonPath("$.questions[0].slug").value("hello-world"))
+                .andExpect(jsonPath("$.questions[0].difficulty").value("BEGINNER"))
+                .andExpect(jsonPath("$.questions[0].lessonType").value("STANDARD"));
     }
 
     @Test

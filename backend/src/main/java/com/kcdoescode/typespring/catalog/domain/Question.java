@@ -40,8 +40,24 @@ public class Question {
     @Column(nullable = false, length = 20)
     private Difficulty difficulty;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lesson_type", nullable = false, length = 20)
+    private LessonType lessonType = LessonType.STANDARD;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String prompt = "";
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String code;
+
+    @Column(name = "starter_code", nullable = false, columnDefinition = "TEXT")
+    private String starterCode = "";
+
+    @Column(name = "sample_output", nullable = false, columnDefinition = "TEXT")
+    private String sampleOutput = "";
+
+    @Column(name = "test_harness", nullable = false, columnDefinition = "TEXT")
+    private String testHarness = "";
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String explanation;
@@ -67,7 +83,12 @@ public class Question {
             String slug,
             String title,
             Difficulty difficulty,
+            LessonType lessonType,
+            String prompt,
             String code,
+            String starterCode,
+            String sampleOutput,
+            String testHarness,
             String explanation,
             List<LineCallout> callouts,
             int sortOrder
@@ -76,7 +97,12 @@ public class Question {
         this.slug = slug;
         this.title = title;
         this.difficulty = difficulty;
+        this.lessonType = lessonType != null ? lessonType : LessonType.STANDARD;
+        this.prompt = prompt != null ? prompt : "";
         this.code = code;
+        this.starterCode = starterCode != null ? starterCode : "";
+        this.sampleOutput = sampleOutput != null ? sampleOutput : "";
+        this.testHarness = testHarness != null ? testHarness : "";
         this.explanation = explanation;
         this.callouts = callouts != null ? List.copyOf(callouts) : List.of();
         this.sortOrder = sortOrder;
@@ -116,8 +142,28 @@ public class Question {
         return difficulty;
     }
 
+    public LessonType getLessonType() {
+        return lessonType;
+    }
+
+    public String getPrompt() {
+        return prompt;
+    }
+
     public String getCode() {
         return code;
+    }
+
+    public String getStarterCode() {
+        return starterCode;
+    }
+
+    public String getSampleOutput() {
+        return sampleOutput;
+    }
+
+    public String getTestHarness() {
+        return testHarness;
     }
 
     public String getExplanation() {

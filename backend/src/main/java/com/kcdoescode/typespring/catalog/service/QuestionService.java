@@ -2,6 +2,7 @@ package com.kcdoescode.typespring.catalog.service;
 
 import com.kcdoescode.typespring.catalog.domain.Question;
 import com.kcdoescode.typespring.catalog.domain.QuestionRepository;
+import com.kcdoescode.typespring.catalog.web.ChapterLessonSummaryResponse;
 import com.kcdoescode.typespring.catalog.web.QuestionDetailResponse;
 import com.kcdoescode.typespring.common.ResourceNotFoundException;
 import java.util.List;
@@ -21,11 +22,21 @@ public class QuestionService {
     public QuestionDetailResponse getQuestionDetail(String questionSlug) {
         Question question = questionRepository.findWithModuleAndTrackBySlug(questionSlug)
                 .orElseThrow(() -> new ResourceNotFoundException("Question not found: " + questionSlug));
-        List<String> moduleSlugs = questionRepository
-                .findSlugsByModuleIdOrderBySortOrderAsc(question.getModule().getId());
-        int index = moduleSlugs.indexOf(question.getSlug());
-        String previousSlug = index > 0 ? moduleSlugs.get(index - 1) : null;
-        String nextSlug = index >= 0 && index + 1 < moduleSlugs.size() ? moduleSlugs.get(index + 1) : null;
-        return QuestionDetailResponse.of(question, nextSlug, previousSlug);
+        List<ChapterLessonSummaryResponse> chapterLessons = questionRepository
+                .findChapterLessonsByModuleId(question.getModule().getId());
+
+        int index = -1;
+        for (int i = 0; i < chapterLessons.size(); i++) {
+            if (chapterLessons.get(i).slug().equals(question.getSlug())) {
+                index = i;
+                break;
+            }
+        }
+
+        String previousSlug = index > 0 ? chapterLessons.get(index - 1).slug() : null;
+        String nextSlug = index >= 0 && index + 1 < chapterLessons.size()
+                ? chapterLessons.get(index + 1).slug()
+                : null;
+        return QuestionDetailResponse.of(question, chapterLessons, nextSlug, previousSlug);
     }
 }

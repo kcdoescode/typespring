@@ -1,5 +1,6 @@
 package com.kcdoescode.typespring.catalog.domain;
 
+import com.kcdoescode.typespring.catalog.web.ChapterLessonSummaryResponse;
 import com.kcdoescode.typespring.catalog.web.QuestionSummaryResponse;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
                 q.slug,
                 q.title,
                 q.difficulty,
+                q.lessonType,
                 q.sortOrder
             )
             FROM Question q
@@ -25,6 +27,16 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("SELECT q FROM Question q JOIN FETCH q.module m JOIN FETCH m.track WHERE q.slug = :slug")
     Optional<Question> findWithModuleAndTrackBySlug(@Param("slug") String slug);
 
-    @Query("SELECT q.slug FROM Question q WHERE q.module.id = :moduleId ORDER BY q.sortOrder ASC, q.id ASC")
-    List<String> findSlugsByModuleIdOrderBySortOrderAsc(@Param("moduleId") Long moduleId);
+    @Query("""
+            SELECT new com.kcdoescode.typespring.catalog.web.ChapterLessonSummaryResponse(
+                q.slug,
+                q.title,
+                q.lessonType,
+                q.sortOrder
+            )
+            FROM Question q
+            WHERE q.module.id = :moduleId
+            ORDER BY q.sortOrder ASC, q.id ASC
+            """)
+    List<ChapterLessonSummaryResponse> findChapterLessonsByModuleId(@Param("moduleId") Long moduleId);
 }
