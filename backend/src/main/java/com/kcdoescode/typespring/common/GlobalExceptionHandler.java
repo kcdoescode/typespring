@@ -1,5 +1,9 @@
 package com.kcdoescode.typespring.common;
 
+import com.kcdoescode.typespring.execution.gateway.ExecutionTimeoutException;
+import com.kcdoescode.typespring.execution.gateway.ExecutionUnavailableException;
+import com.kcdoescode.typespring.execution.gateway.ExecutionUpstreamException;
+import com.kcdoescode.typespring.execution.service.RateLimitExceededException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,6 +54,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleResourceNotFound(ResourceNotFoundException ex) {
         return buildProblemDetail(HttpStatus.NOT_FOUND, "Resource not found", ex.getMessage());
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ProblemDetail handleRateLimitExceeded(RateLimitExceededException ex) {
+        return buildProblemDetail(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", ex.getMessage());
+    }
+
+    @ExceptionHandler(ExecutionUnavailableException.class)
+    public ProblemDetail handleExecutionUnavailable(ExecutionUnavailableException ex) {
+        return buildProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Execution sandbox unavailable", ex.getMessage());
+    }
+
+    @ExceptionHandler(ExecutionUpstreamException.class)
+    public ProblemDetail handleExecutionUpstream(ExecutionUpstreamException ex) {
+        return buildProblemDetail(HttpStatus.BAD_GATEWAY, "Execution sandbox error", ex.getMessage());
+    }
+
+    @ExceptionHandler(ExecutionTimeoutException.class)
+    public ProblemDetail handleExecutionTimeout(ExecutionTimeoutException ex) {
+        return buildProblemDetail(HttpStatus.GATEWAY_TIMEOUT, "Execution timed out", ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

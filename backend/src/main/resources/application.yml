@@ -18,3 +18,11 @@ management:
     web:
       exposure:
         include: health
+
+typespring:
+  execution:
+    base-url: ${ONLINECOMPILER_BASE_URL:https://api.onlinecompiler.io}
+    api-key: ${ONLINECOMPILER_API_KEY:}
+    compiler: ${ONLINECOMPILER_COMPILER:openjdk-25}
+    timeout-seconds: 20
+    max-requests-per-minute: 15

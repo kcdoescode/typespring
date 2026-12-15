@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { ApiError } from '../../../lib/apiClient'
 import {
   createHintRevealState,
-  evaluateSolveSubmission,
+  formatExecutionError,
+  formatExecutionStatus,
   getDefaultPracticeMode,
   getDefaultRightTab,
   hasAnyHintRevealed,
   revealHint,
+  validateSolveCode,
 } from './practiceMode'
 
 describe('practiceMode', () => {
@@ -39,24 +42,127 @@ describe('practiceMode', () => {
     expect(hasAnyHintRevealed(hidden)).toBe(false)
   })
 
-  it('rejects empty submissions and captures non-empty solve code metadata', () => {
-    expect(evaluateSolveSubmission('   \n\t  ')).toEqual({
-      status: 'validation_error',
-      message: 'Editor is empty — write a Java solution before running.',
+  it('validates blank vs non-empty solve code', () => {
+    expect(validateSolveCode('   \n\t  ')).toBe(
+      'Editor is empty — write a Java solution before running.',
+    )
+    expect(validateSolveCode('void main() { IO.println("Hi"); }')).toBeNull()
+  })
+
+  it('formats execution status banners across all execution verdicts', () => {
+    expect(
+      formatExecutionStatus({
+        status: 'PASSED',
+        stdout: 'Hello, World!\n',
+        stderr: '',
+        exitCode: 0,
+        executionTimeMs: 22,
+        passedTests: 1,
+        totalTests: 1,
+        testResults: [],
+        summary: 'All checks passed.',
+      }),
+    ).toEqual({
+      badgeLabel: 'PASSED',
+      headline: 'All tests passed',
+      tone: 'passed',
+      durationLabel: '22 ms',
     })
 
-    const captured = evaluateSolveSubmission(
-      'void main() {\r\n    IO.println("Hi");\r\n}',
-    )
-    expect(captured).toEqual({
-      status: 'captured',
-      message:
-        'Solution captured cleanly. Live Java 25 sandbox execution and automated test checks connect in Phase 7.',
-      lineCount: 3,
-      charCount: 37,
-      stdout: null,
-      stderr: null,
-      passed: null,
+    expect(
+      formatExecutionStatus({
+        status: 'FAILED',
+        stdout: 'Hellloo\n',
+        stderr: '',
+        exitCode: 0,
+        executionTimeMs: 18,
+        passedTests: 1,
+        totalTests: 3,
+        testResults: [],
+        summary: '1 of 3 checks passed.',
+      }),
+    ).toEqual({
+      badgeLabel: 'FAILED',
+      headline: '1 of 3 checks passed',
+      tone: 'failed',
+      durationLabel: '18 ms',
+    })
+
+    expect(
+      formatExecutionStatus({
+        status: 'COMPILE_ERROR',
+        stdout: '',
+        stderr: 'error',
+        exitCode: 1,
+        executionTimeMs: null,
+        passedTests: 0,
+        totalTests: 1,
+        testResults: [],
+        summary: 'Compilation failed.',
+      }),
+    ).toEqual({
+      badgeLabel: 'COMPILE ERROR',
+      headline: 'Compilation failed',
+      tone: 'error',
+      durationLabel: null,
+    })
+
+    expect(
+      formatExecutionStatus({
+        status: 'RUNTIME_ERROR',
+        stdout: '',
+        stderr: 'NPE',
+        exitCode: 1,
+        executionTimeMs: 12,
+        passedTests: 0,
+        totalTests: 1,
+        testResults: [],
+        summary: 'Runtime error.',
+      }),
+    ).toEqual({
+      badgeLabel: 'RUNTIME ERROR',
+      headline: 'Runtime error',
+      tone: 'error',
+      durationLabel: '12 ms',
+    })
+  })
+
+  it('formats 429, 503, and network errors cleanly for Output Board', () => {
+    expect(
+      formatExecutionError(
+        new ApiError(
+          429,
+          'Too many requests',
+          'Rate limit exceeded: maximum 15 code runs per minute.',
+        ),
+      ),
+    ).toEqual({
+      status: 'request_error',
+      httpStatus: 429,
+      title: 'Rate limit reached',
+      message: 'Rate limit exceeded: maximum 15 code runs per minute.',
+    })
+
+    expect(
+      formatExecutionError(
+        new ApiError(
+          503,
+          'Execution sandbox unavailable',
+          'Code execution sandbox is not configured.',
+        ),
+      ),
+    ).toEqual({
+      status: 'request_error',
+      httpStatus: 503,
+      title: 'Sandbox unavailable',
+      message: 'Code execution sandbox is not configured.',
+    })
+
+    expect(formatExecutionError(new Error('Failed to fetch'))).toEqual({
+      status: 'request_error',
+      httpStatus: null,
+      title: 'Network error',
+      message: 'Failed to fetch',
     })
   })
 })

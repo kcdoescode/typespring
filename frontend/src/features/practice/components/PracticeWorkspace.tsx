@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { QuestionDetail } from '../../catalog/api/questions'
 import { LessonTypeBadge } from '../../catalog/components/CatalogUi'
+import { useRunCode } from '../api/execution'
 import {
   createHintRevealState,
-  evaluateSolveSubmission,
+  formatExecutionError,
   getDefaultPracticeMode,
   getDefaultRightTab,
   revealHint,
+  validateSolveCode,
   type HintRevealState,
   type HintStep,
   type PracticeMode,
@@ -31,13 +33,26 @@ export function PracticeWorkspace({
   )
   const [chaptersOpen, setChaptersOpen] = useState<boolean>(false)
   const [solveCode, setSolveCode] = useState<string>(question.starterCode)
-  const [runOutput, setRunOutput] = useState<RunOutputState>({
-    status: 'idle',
-  })
+  const [validationError, setValidationError] = useState<string | null>(null)
   const [hints, setHints] = useState<HintRevealState>(() =>
     createHintRevealState(),
   )
   const [activeLine, setActiveLine] = useState<number>(1)
+
+  const runCodeMutation = useRunCode()
+
+  let runOutput: RunOutputState
+  if (validationError !== null) {
+    runOutput = { status: 'validation_error', message: validationError }
+  } else if (runCodeMutation.isPending) {
+    runOutput = { status: 'running' }
+  } else if (runCodeMutation.isError) {
+    runOutput = formatExecutionError(runCodeMutation.error)
+  } else if (runCodeMutation.isSuccess) {
+    runOutput = { status: 'result', result: runCodeMutation.data }
+  } else {
+    runOutput = { status: 'idle' }
+  }
 
   function handleModeChange(nextMode: PracticeMode) {
     setMode(nextMode)
@@ -45,13 +60,32 @@ export function PracticeWorkspace({
   }
 
   function handleRunCode() {
-    setRunOutput(evaluateSolveSubmission(solveCode))
+    if (runCodeMutation.isPending) {
+      return
+    }
     setActiveTab('output')
+
+    const codeError = validateSolveCode(solveCode)
+    if (codeError !== null) {
+      setValidationError(codeError)
+      runCodeMutation.reset()
+      return
+    }
+
+    setValidationError(null)
+    runCodeMutation.mutate({
+      questionSlug: question.slug,
+      code: solveCode,
+    })
   }
 
   function handleResetStarterCode() {
+    if (runCodeMutation.isPending) {
+      return
+    }
     setSolveCode(question.starterCode)
-    setRunOutput({ status: 'idle' })
+    setValidationError(null)
+    runCodeMutation.reset()
   }
 
   function handleRevealHint(step: HintStep) {
@@ -184,24 +218,44 @@ export function PracticeWorkspace({
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
+                    disabled={runCodeMutation.isPending}
                     onClick={handleResetStarterCode}
-                    className="cursor-pointer rounded-md border border-[#b9bdc7] bg-white px-3 py-1.5 text-xs font-medium text-[#1f0104] transition-colors hover:border-[#1f0104]"
+                    className="cursor-pointer rounded-md border border-[#b9bdc7] bg-white px-3 py-1.5 text-xs font-medium text-[#1f0104] transition-colors hover:border-[#1f0104] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Reset Starter Code
                   </button>
                   <button
                     type="button"
+                    disabled={runCodeMutation.isPending}
                     onClick={handleRunCode}
-                    className="cursor-pointer rounded-md bg-[#ea940c] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#ea940c]/90"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#ea940c] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#ea940c]/90 disabled:cursor-wait disabled:opacity-75"
                   >
-                    Run Code <span className="opacity-85">(Ctrl+Enter)</span>
+                    {runCodeMutation.isPending ? (
+                      <>
+                        <span
+                          className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                          aria-hidden="true"
+                        />
+                        <span>Running in Java 25...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Run Code</span>
+                        <span className="opacity-85">(Ctrl+Enter)</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
 
               <CodeEditor
                 value={solveCode}
-                onChange={setSolveCode}
+                onChange={(nextValue) => {
+                  setSolveCode(nextValue)
+                  if (validationError !== null) {
+                    setValidationError(null)
+                  }
+                }}
                 onRunShortcut={handleRunCode}
                 ariaLabel={`Java solution editor for ${question.title}`}
               />
