@@ -1,6 +1,8 @@
 import type { QuestionDetail } from '../../catalog/api/questions'
 import {
+  formatExecutionStatus,
   hasAnyHintRevealed,
+  type ExecutionBannerTone,
   type HintRevealState,
   type HintStep,
   type PracticeMode,
@@ -28,6 +30,24 @@ const tabs: ReadonlyArray<{
   { id: 'hints', label: 'Hints' },
   { id: 'tutor', label: 'AI Tutor' },
 ]
+
+const bannerToneStyles: Record<
+  ExecutionBannerTone,
+  { readonly container: string; readonly badge: string }
+> = {
+  passed: {
+    container: 'border-[#15803d]/40 bg-[#15803d]/10',
+    badge: 'bg-[#15803d] text-white',
+  },
+  failed: {
+    container: 'border-[#ea940c] bg-[#ea940c]/10',
+    badge: 'bg-[#ea940c] text-white',
+  },
+  error: {
+    container: 'border-[#dc2626]/40 bg-[#dc2626]/10',
+    badge: 'bg-[#dc2626] text-white',
+  },
+}
 
 const tutorPreviewActions: ReadonlyArray<{
   readonly title: string
@@ -107,53 +127,64 @@ export function RightStudyPanel({
               </pre>
             </div>
 
-            <div>
+            <div className="space-y-4">
               <h2 className="text-xs font-semibold tracking-wide text-[#1f0104]/70 uppercase">
                 Console / Test Results
               </h2>
 
               {runOutput.status === 'idle' && (
-                <div className="mt-2 rounded-md border border-[#b9bdc7] bg-[#f8f9fa] p-4 text-xs leading-relaxed text-[#1f0104]/75">
+                <div className="rounded-md border border-[#b9bdc7] bg-[#f8f9fa] p-4 text-xs leading-relaxed text-[#1f0104]/75">
                   {mode === 'solve'
-                    ? 'Click Run Code (Ctrl+Enter) to capture your solution and inspect output.'
+                    ? 'Click Run Code (Ctrl+Enter) to compile and test your solution in Java 25.'
                     : 'Switch to Solve Mode to write and run your own Java solution.'}
+                </div>
+              )}
+
+              {runOutput.status === 'running' && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2.5 rounded-md border border-[#ea940c] bg-[#f8f9fa] p-4 text-xs font-medium text-[#1f0104]"
+                >
+                  <span
+                    className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#ea940c]/30 border-t-[#ea940c]"
+                    aria-hidden="true"
+                  />
+                  <span>Running in Java 25...</span>
                 </div>
               )}
 
               {runOutput.status === 'validation_error' && (
                 <div
                   role="alert"
-                  className="mt-2 rounded-md border border-[#dc2626]/40 bg-[#dc2626]/10 p-4 text-xs font-medium text-[#991b1b]"
+                  className="rounded-md border border-[#dc2626]/40 bg-[#dc2626]/10 p-4 text-xs font-medium text-[#991b1b]"
                 >
                   {runOutput.message}
                 </div>
               )}
 
-              {runOutput.status === 'captured' && (
-                <div className="mt-2 space-y-3 rounded-md border border-[#ea940c] bg-[#f8f9fa] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-sm bg-[#c8d7f6] px-2 py-0.5 text-[11px] font-semibold text-[#1f0104]">
-                      Sandbox pending (Phase 7)
+              {runOutput.status === 'request_error' && (
+                <div
+                  role="alert"
+                  className="space-y-1.5 rounded-md border border-[#dc2626]/40 bg-[#dc2626]/10 p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#991b1b]">
+                      {runOutput.title}
                     </span>
-                    <span className="font-mono text-[11px] text-[#1f0104]/65">
-                      {runOutput.lineCount} lines &middot; {runOutput.charCount}{' '}
-                      chars
-                    </span>
+                    {runOutput.httpStatus !== null && (
+                      <span className="rounded-sm bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#991b1b] ring-1 ring-[#dc2626]/30">
+                        HTTP {runOutput.httpStatus}
+                      </span>
+                    )}
                   </div>
-                  <p className="text-xs leading-relaxed text-[#1f0104]">
+                  <p className="text-xs leading-relaxed text-[#991b1b]">
                     {runOutput.message}
                   </p>
-                  {runOutput.stdout && (
-                    <pre className="overflow-x-auto rounded-sm border border-[#b9bdc7] bg-white p-2.5 font-mono text-xs text-[#1f0104]">
-                      <code>{runOutput.stdout}</code>
-                    </pre>
-                  )}
-                  {runOutput.stderr && (
-                    <pre className="overflow-x-auto rounded-sm border border-[#dc2626]/40 bg-[#dc2626]/10 p-2.5 font-mono text-xs text-[#991b1b]">
-                      <code>{runOutput.stderr}</code>
-                    </pre>
-                  )}
                 </div>
+              )}
+
+              {runOutput.status === 'result' && (
+                <ExecutionResultView result={runOutput.result} />
               )}
             </div>
           </div>
@@ -348,5 +379,137 @@ export function RightStudyPanel({
         )}
       </div>
     </aside>
+  )
+}
+
+function ExecutionResultView({
+  result,
+}: {
+  readonly result: Extract<RunOutputState, { status: 'result' }>['result']
+}) {
+  const banner = formatExecutionStatus(result)
+  const toneStyle = bannerToneStyles[banner.tone]
+  const hasStdout = result.stdout.length > 0
+  const hasStderr = result.stderr.trim().length > 0
+
+  return (
+    <div className="space-y-4">
+      <div className={`rounded-md border p-4 ${toneStyle.container}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`rounded-sm px-2 py-0.5 font-mono text-[11px] font-semibold ${toneStyle.badge}`}
+            >
+              {banner.badgeLabel}
+            </span>
+            <span className="text-xs font-semibold text-[#1f0104]">
+              {banner.headline}
+            </span>
+          </div>
+          {banner.durationLabel && (
+            <span className="font-mono text-[11px] text-[#1f0104]/70">
+              {banner.durationLabel}
+            </span>
+          )}
+        </div>
+        {result.summary && (
+          <p className="mt-2 text-xs leading-relaxed text-[#1f0104]/80">
+            {result.summary}
+          </p>
+        )}
+      </div>
+
+      {hasStdout && (
+        <div>
+          <h3 className="text-xs font-semibold tracking-wide text-[#1f0104]/70 uppercase">
+            Your Output (stdout)
+          </h3>
+          <pre className="mt-1.5 overflow-x-auto rounded-md border border-[#b9bdc7] bg-[#f8f9fa] p-3.5 font-mono text-xs leading-5 text-[#1f0104]">
+            <code>{result.stdout}</code>
+          </pre>
+        </div>
+      )}
+
+      {hasStderr && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold tracking-wide text-[#991b1b] uppercase">
+            Compiler / Error Output (stderr)
+          </h3>
+          <pre className="overflow-x-auto rounded-md border border-[#dc2626]/40 bg-[#dc2626]/10 p-3.5 font-mono text-xs leading-5 text-[#991b1b]">
+            <code>{result.stderr}</code>
+          </pre>
+          <div>
+            <button
+              type="button"
+              disabled
+              className="inline-flex cursor-not-allowed items-center rounded-sm border border-[#b9bdc7] bg-[#f8f9fa] px-2.5 py-1 text-[11px] font-medium text-[#1f0104]/60"
+            >
+              Explain this error with AI (Phase 8)
+            </button>
+          </div>
+        </div>
+      )}
+
+      {result.testResults.length > 0 && (
+        <div>
+          <h3 className="text-xs font-semibold tracking-wide text-[#1f0104]/70 uppercase">
+            Test Checks ({result.passedTests}/{result.totalTests})
+          </h3>
+          <ul className="mt-2 space-y-2">
+            {result.testResults.map((testCase, index) => (
+              <li
+                key={`${testCase.name}-${index}`}
+                className="rounded-md border border-[#b9bdc7] bg-[#f8f9fa] p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#1f0104]">
+                    {testCase.name}
+                  </span>
+                  <span
+                    className={`rounded-sm px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                      testCase.passed
+                        ? 'bg-[#15803d]/15 text-[#166534]'
+                        : 'bg-[#dc2626]/15 text-[#991b1b]'
+                    }`}
+                  >
+                    {testCase.passed ? 'Pass' : 'Fail'}
+                  </span>
+                </div>
+                {testCase.message && (
+                  <p className="mt-1 text-xs text-[#1f0104]/75">
+                    {testCase.message}
+                  </p>
+                )}
+                {!testCase.passed &&
+                  (testCase.expected !== null || testCase.actual !== null) && (
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                      {testCase.expected !== null && (
+                        <div className="rounded-sm border border-[#b9bdc7] bg-white p-2">
+                          <span className="block text-[10px] font-semibold tracking-wide text-[#1f0104]/60 uppercase">
+                            Expected
+                          </span>
+                          <pre className="mt-1 overflow-x-auto font-mono text-xs text-[#1f0104]">
+                            <code>{testCase.expected}</code>
+                          </pre>
+                        </div>
+                      )}
+                      {testCase.actual !== null && (
+                        <div className="rounded-sm border border-[#dc2626]/35 bg-white p-2">
+                          <span className="block text-[10px] font-semibold tracking-wide text-[#991b1b] uppercase">
+                            Actual
+                          </span>
+                          <pre className="mt-1 overflow-x-auto font-mono text-xs text-[#991b1b]">
+                            <code>{testCase.actual}</code>
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   )
 }

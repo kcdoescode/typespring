@@ -68,3 +68,20 @@ export async function fetchJson<T>(
 
   return parsed.data
 }
+
+export function postJson<TRequest, TResponse>(
+  path: string,
+  payload: TRequest,
+  schema: z.ZodType<TResponse>,
+  init?: RequestInit,
+): Promise<TResponse> {
+  return fetchJson(path, schema, {
+    ...init,
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...init?.headers,
+    },
+    body: JSON.stringify(payload),
+  })
+}
